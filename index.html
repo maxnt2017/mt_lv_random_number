@@ -1,0 +1,230 @@
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Вгадай число — з жартами 😄</title>
+  <style>
+    :root{
+      --bg:#0f172a;          /* slate-900 */
+      --card:#111827;        /* gray-900 */
+      --muted:#94a3b8;       /* slate-400 */
+      --text:#e2e8f0;        /* slate-200 */
+      --accent:#38bdf8;      /* sky-400 */
+      --ok:#22c55e;          /* green-500 */
+      --bad:#ef4444;         /* red-500 */
+      --btn:#2563eb;         /* blue-600 */
+      --btn-h:#1d4ed8;       /* blue-700 */
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100svh;
+      display:grid;
+      place-items:center;
+      background:
+        radial-gradient(1200px 600px at 20% -10%, #1f2937 0%, transparent 60%),
+        radial-gradient(1000px 500px at 100% 0%, #0b3b5e 0%, transparent 60%),
+        var(--bg);
+      color:var(--text);
+      font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      padding:24px;
+    }
+    .card{
+      width:min(680px, 100%);
+      background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      border:1px solid rgba(148,163,184,.2);
+      border-radius:24px;
+      box-shadow:0 30px 80px rgba(0,0,0,.35);
+      padding:28px;
+      backdrop-filter: blur(8px);
+    }
+    h1{
+      margin:0 0 6px; font-size:clamp(24px, 3.5vw, 34px);
+    }
+    .subtitle{color:var(--muted); margin-bottom:20px}
+    .row{display:flex; gap:12px; flex-wrap:wrap; align-items:center}
+    input[type=number]{
+      appearance:textfield;
+      font-size:18px; color:var(--text);
+      background:#0b1220; border:1px solid rgba(148,163,184,.25);
+      outline:none; padding:14px 16px; border-radius:14px;
+      width:160px;
+    }
+    input[type=number]:focus{border-color:var(--accent); box-shadow:0 0 0 4px rgba(56,189,248,.15)}
+    button{
+      font-size:16px; font-weight:600; letter-spacing:.2px;
+      color:white; background:var(--btn);
+      border:none; border-radius:12px; padding:14px 18px; cursor:pointer;
+      transition:.15s transform ease, .2s background ease, box-shadow .2s;
+      box-shadow:0 10px 30px rgba(37,99,235,.35);
+    }
+    button:hover{background:var(--btn-h)}
+    button:active{transform:translateY(1px)}
+    .ghost{background:transparent; color:var(--muted); border:1px solid rgba(148,163,184,.3); box-shadow:none}
+    .ghost:hover{color:var(--text); border-color:var(--accent)}
+    .status{display:flex; align-items:center; gap:10px; margin-top:18px; font-size:18px;}
+    .status svg{width:24px; height:24px}
+    .ok{color:var(--ok)}
+    .bad{color:var(--bad)}
+    .hint{margin-top:6px; color:var(--muted)}
+    .joke{
+      margin-top:18px; padding:14px; border-radius:14px;
+      background:rgba(148,163,184,.08); color:#e5e7eb; border:1px dashed rgba(148,163,184,.25);
+      font-size:16px; line-height:1.5;
+    }
+    .score{margin-top:14px; color:var(--muted); font-size:14px}
+    .footer{margin-top:24px; display:flex; gap:10px; flex-wrap:wrap}
+    .sr-only{position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0}
+  </style>
+</head>
+<body>
+  <main class="card" role="main">
+    <h1>Вгадай число <span aria-hidden="true">🎯</span></h1>
+    <div class="subtitle">Я загадав число від <strong>1</strong> до <strong>100</strong>. Спробуй вгадати!</div>
+
+    <div class="row" aria-label="Поле вводу та кнопки">
+      <label for="guess" class="sr-only">Введи число від 1 до 100</label>
+      <input id="guess" type="number" inputmode="numeric" min="1" max="100" placeholder="1–100" />
+      <button id="tryBtn">Вгадати</button>
+      <button id="resetBtn" class="ghost" title="Почати нову гру">Нова гра ↺</button>
+    </div>
+
+    <div id="status" class="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="hint" class="hint" aria-live="polite"></div>
+
+    <div id="joke" class="joke" aria-live="polite">Готую жарт... 🧪</div>
+    <div id="score" class="score"></div>
+
+    <div class="footer">
+      <small class="subtitle">Порада: натисни <kbd>Enter</kbd>, щоб швидко перевірити відповідь.</small>
+    </div>
+  </main>
+
+  <script>
+    // --- Utility: simple confetti using emoji ---
+    function burstEmoji(target, emoji = "🎉", count = 16){
+      const rect = target.getBoundingClientRect();
+      for(let i=0;i<count;i++){
+        const s = document.createElement('span');
+        s.textContent = emoji;
+        s.style.position='fixed';
+        s.style.left = (rect.left + rect.width/2) + 'px';
+        s.style.top = (rect.top + rect.height/2) + 'px';
+        s.style.pointerEvents='none';
+        s.style.zIndex=9999;
+        s.style.fontSize = (14 + Math.random()*18) + 'px';
+        document.body.appendChild(s);
+        const angle = Math.random()*2*Math.PI;
+        const distance = 60 + Math.random()*140;
+        const dx = Math.cos(angle)*distance;
+        const dy = Math.sin(angle)*distance;
+        const duration = 600 + Math.random()*700;
+        s.animate([
+          {transform:'translate(0,0)', opacity:1},
+          {transform:`translate(${dx}px, ${dy}px)`, opacity:0}
+        ], {duration, easing:'cubic-bezier(.22,.61,.36,1)'}).onfinish = ()=> s.remove();
+      }
+    }
+
+    // --- SVG icons ---
+    const IconCheck = () => `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 6L9 17l-5-5"/>
+      </svg>`;
+    const IconX = () => `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 6 6 18M6 6l12 12"/>
+      </svg>`;
+
+    // --- Jokes ---
+    const jokesGood = [
+      "Правильно! Ти як Wi‑Fi в метро — дістаєш неможливе!",
+      "Бінго! Удача з тобою, як чай з печивком.",
+      "Вгадав? Та ти ж майже екстрасенс, тільки без реклами на ТБ!",
+      "Снайпер по цифрах! Можеш вже відкривати школу інтуїції.",
+      "Так тримати! Навіть мій калькулятор аплодує."
+    ];
+    const jokesBad = [
+      "Неправильно. Але не сумуй — навіть будильник інколи промахується.",
+      "Мимо. Зате твоє відчуття гумору все ще на місці!",
+      "Не те. Нічого, я теж інколи плутаю ліво й ще лівіше.",
+      "Промах. Зате ти точно потрапив у моє серденько процесора ❤",
+      "Невірно. Цілься серцем, але підглядай у логіку."
+    ];
+
+    // Shuffle helper to avoid repeats
+    function makeCycler(arr){
+      let pool = [];
+      return function next(){
+        if(pool.length === 0){
+          pool = arr.slice().sort(()=>Math.random()-0.5);
+        }
+        return pool.pop();
+      }
+    }
+    const nextGood = makeCycler(jokesGood);
+    const nextBad  = makeCycler(jokesBad);
+
+    // --- Game state ---
+    let secret, attempts, won;
+    const guessEl = document.getElementById('guess');
+    const tryBtn = document.getElementById('tryBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const statusEl = document.getElementById('status');
+    const hintEl = document.getElementById('hint');
+    const jokeEl = document.getElementById('joke');
+    const scoreEl = document.getElementById('score');
+
+    function newGame(){
+      secret = Math.floor(Math.random()*100)+1; // 1..100
+      attempts = 0; won = false;
+      statusEl.innerHTML = '';
+      hintEl.textContent = '';
+      jokeEl.textContent = 'Готую жарт... 🧪';
+      scoreEl.textContent = '';
+      guessEl.value = '';
+      guessEl.focus();
+    }
+
+    function setStatus(ok, text){
+      statusEl.classList.toggle('ok', ok);
+      statusEl.classList.toggle('bad', !ok);
+      statusEl.innerHTML = `${ok?IconCheck():IconX()} <span>${text}</span>`;
+    }
+
+    function play(){
+      if(won) return; // ignore after win
+      const val = Number(guessEl.value);
+      if(!Number.isInteger(val) || val<1 || val>100){
+        setStatus(false, 'Введи ціле число від 1 до 100.');
+        hintEl.textContent = '';
+        jokeEl.textContent = nextBad();
+        return;
+      }
+      attempts++;
+      if(val === secret){
+        won = true;
+        setStatus(true, 'Правильно!');
+        hintEl.textContent = 'Ти влучив у саме яблучко!';
+        scoreEl.textContent = `Спроб: ${attempts}`;
+        jokeEl.textContent = nextGood();
+        burstEmoji(statusEl, '🎉', 24);
+      } else {
+        setStatus(false, 'Неправильно.');
+        hintEl.textContent = val < secret ? 'Моє число більше ⬆' : 'Моє число менше ⬇';
+        scoreEl.textContent = `Спроб: ${attempts}`;
+        jokeEl.textContent = nextBad();
+        burstEmoji(statusEl, '💥', 10);
+      }
+      guessEl.select();
+    }
+
+    tryBtn.addEventListener('click', play);
+    resetBtn.addEventListener('click', newGame);
+    guessEl.addEventListener('keydown', e=>{ if(e.key==='Enter') play(); });
+
+    // Start
+    newGame();
+  </script>
+</body>
+</html>
